@@ -3,6 +3,7 @@ import { createFizLesson } from "./fiz/lessonPlan";
 import { Compilation } from "@formulavize/compiler-frontend-fiz/compilation";
 import { TutorialProgressStore } from "./tutorialProgressStore";
 import { TypingSpeed } from "./animationHelpers";
+import { trackEvent } from "../telemetry/swetrix";
 
 export class TutorialManager {
   private static readonly CHECKLIST_SEPARATOR = "--------------------";
@@ -80,6 +81,7 @@ export class TutorialManager {
     }
     this.currentLesson.jumpTo(puzzletIndex);
     this.tutorialActive = true;
+    trackEvent("TUTORIAL_STARTED", { index: puzzletIndex });
     this.setEditorText("");
     this.animatePuzzlet(this.currentLesson.getCurrentPuzzlet());
   }
@@ -144,12 +146,14 @@ export class TutorialManager {
       if (!this.tutorialActive) return;
       const completedIndex = this.currentLesson.getCurrentPuzzletIndex();
       this.progressStore.markCompleted(completedIndex);
+      trackEvent("TUTORIAL_PUZZLET_COMPLETED", { index: completedIndex });
       this.cachedHighestCompleted =
         this.progressStore.getHighestCompletedIndex();
       this.currentLesson.advance();
       // Exit tutorial mode when the lesson is complete
       if (this.currentLesson.isComplete()) {
         this.stopTutorial();
+        trackEvent("TUTORIAL_COMPLETED");
         this.callbacks.onTutorialComplete?.();
         return;
       }

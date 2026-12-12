@@ -65,6 +65,7 @@ import { defineComponent, ref, PropType } from "vue";
 import { mdiExport, mdiCloseCircleOutline, mdiDownload } from "@mdi/js";
 import { ExportFormat } from "@formulavize/renderer-api-formulavize";
 import { VForm } from "vuetify/components";
+import { trackEvent } from "../telemetry/swetrix";
 
 const fileNameRules = [
   (fileName: string) => !!fileName || "File name is required",
@@ -136,6 +137,8 @@ export default defineComponent({
   methods: {
     exportFile() {
       if (!this.isFormValid) return;
+      // The format enum only -- fileName is private free text the user typed.
+      trackEvent("EXPORT", { format: this.fileType });
       const exportOptions = {
         fileName: this.fileName,
         fileType: this.fileType,

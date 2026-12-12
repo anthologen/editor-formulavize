@@ -11,6 +11,7 @@ import { aliases, mdi } from "vuetify/iconsets/mdi-svg";
 import { Tabs, Tab } from "vue3-tabs-component";
 
 import App from "./App.vue";
+import { initTelemetry } from "./telemetry/swetrix";
 
 const vuetify = createVuetify({
   components,
@@ -30,6 +31,8 @@ const vuetify = createVuetify({
     },
   },
 });
+
+initTelemetry();
 
 createApp(App)
   .use(vuetify)
