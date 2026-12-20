@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.0](https://github.com/formulavize/editor-formulavize/compare/v1.16.0...v1.17.0) (2026-12-20)
+
+
+### Features
+
+* add anonymized usage tracking ([#97](https://github.com/formulavize/editor-formulavize/issues/97)) ([a887fb5](https://github.com/formulavize/editor-formulavize/commit/a887fb5bec4d11ecf34b2e364131a17ff87a49cc))
+* **tutorial:** simplify tutorial challenge puzzlets ([#99](https://github.com/formulavize/editor-formulavize/issues/99)) ([23a6b12](https://github.com/formulavize/editor-formulavize/commit/23a6b1256e2bd5a0f7e2f1b662a82d10aeff4285))
+
 ## [1.16.0](https://github.com/formulavize/editor-formulavize/compare/v1.15.0...v1.16.0) (2026-12-03)
 
 
