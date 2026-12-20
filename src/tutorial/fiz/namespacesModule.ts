@@ -1,14 +1,27 @@
 import { Puzzlet } from "../lesson";
 import { Compilation } from "@formulavize/compiler-frontend-fiz/compilation";
-import { Dag } from "@formulavize/compiler-frontend-fiz/dag";
 import { normal, fast } from "../animationHelpers";
-import { getDagNodesIds, getInEdges, getOutEdges } from "../winCheckHelpers";
+import { getAllEdges, getDagNodesIds } from "../winCheckHelpers";
+
+// Helper to check that one qualified name feeds another, at any nesting level
+function hasLink(
+  compilation: Compilation,
+  srcName: string[],
+  destName: string[],
+): boolean {
+  const srcNodeId = compilation.DAG.getVarNode(srcName);
+  const destNodeId = compilation.DAG.getVarNode(destName);
+  if (!srcNodeId || !destNodeId) return false;
+  return getAllEdges(compilation.DAG).some(
+    (edge) => edge.srcNodeId === srcNodeId && edge.destNodeId === destNodeId,
+  );
+}
 
 const usingNamespacePuzzlet: Puzzlet = {
   name: "Using Namespace",
   instructions: [
-    normal("ns[ ] is a namespace.\n"),
     normal("Namespaces consist of a word followed by [ ].\n"),
+    normal("e.g. ns[ ] is a namespace.\n"),
     normal("Namespaces can contain statements inside the [ ].\n"),
     normal("Namespaces without statements are not visualized.\n"),
     normal("Add a function call in the namespace below."),
@@ -32,7 +45,7 @@ const scopeItOutPuzzlet: Puzzlet = {
     normal("Namespaces create a new scope for their statements.\n"),
     normal("Variables in a namespace cannot be used outside its scope,\n"),
     normal("unless they are referenced with a qualified name.\n"),
-    normal("ns.x is an example of a qualified name.\n"),
+    normal("e.g. ns.x is an example of a qualified name.\n"),
     normal("A qualified name is a dot '.' separated name path\n"),
     normal("starting from a namespace in the local scope\n"),
     normal("and ending in a variable in that namespace.\n"),
@@ -42,7 +55,7 @@ const scopeItOutPuzzlet: Puzzlet = {
   successCriteria: [
     {
       description:
-        "Pass a namespaced variable to a function outside the namespace",
+        "Pass a variable in the namespace to a function outside the namespace",
       check: (compilation: Compilation) => {
         const topLevelNodeIds = getDagNodesIds(compilation.DAG);
         const childDags = compilation.DAG.getChildDags();
@@ -113,7 +126,7 @@ const outerSpacePuzzlet: Puzzlet = {
   name: "Outer Space",
   instructions: [
     normal("Namespaces can be nested inside other namespaces.\n"),
-    normal("Reference nested values with a deeper qualified name.\n"),
+    normal("Reference a deeply nested variable using a qualified name.\n"),
     normal("Uncomment the assignment and function call below."),
   ],
   examples: [
@@ -180,149 +193,52 @@ const spaceDecorPuzzlet: Puzzlet = {
   ],
 };
 
-const solveByPartPuzzlet: Puzzlet = {
-  name: "'Solve By Part' Title",
+// The single path the player draws, as qualified names in travel order
+const stepPath = [
+  ["step00"],
+  ["chamber00", "step01"],
+  ["chamber00", "chamber01", "step02"],
+  ["step03"],
+  ["chamber02", "step04"],
+  ["step05"],
+];
+
+const watchYourStepPuzzlet: Puzzlet = {
+  name: "Watch Your Step",
   instructions: [
     normal("Now you're thinking with namespaces!\n"),
-    normal("Let's connect the dots with the code below.\n"),
-    normal("Pass each variable to all subsequent functions/namespaces\n"),
-    normal("of the opposite color without modifying declaration order."),
+    normal("Connect a path from step00 to step05 through the chambers.\n"),
+    normal("Each link should join an orange node to a blue node.\n"),
+    normal("Replace each comment with a reference to the previous step."),
   ],
   examples: [
-    fast('#o{background-color: "orange"}\n'),
-    fast('#b{background-color: "dodgerblue"}\n'),
-    fast('#curvy{curve-style: "unbundled-bezier"; line-style: "dotted"}\n'),
-    fast("%oA{#curvy}; %bA{#curvy}; %oB{#curvy}; %oN{#curvy}\n"),
+    fast('*edge{ line-style: "dotted" }\n'),
+    fast('*subgraph{ border-style: "dashed" }\n'),
+    fast('#orange{ background-color: "orange" }\n'),
+    fast('#blue{ background-color: "dodgerblue" }\n'),
     fast("\n"),
-    fast("oA = orangeA(){#o}\n"),
-    fast("outer[\n"),
-    fast("  oN = inner[\n"),
-    fast("    bA = blueA(/* 1 orange input */){#b}\n"),
-    fast("  ]{#o}\n"),
-    fast("  oB = orangeB(/* 1 blue input */){#o}\n"),
-    fast("](/* 1 orange input */){#b}\n"),
-    fast("blueB(/* 3 orange inputs */){#b}"),
+    fast("step00 = enter00(){#orange}\n"),
+    fast("chamber00[\n"),
+    fast("  step01 = relay01(/* the previous step */){#blue}\n"),
+    fast("  chamber01[\n"),
+    fast("    step02 = relay02(/* the previous step */){#orange}\n"),
+    fast("  ]\n"),
+    fast("]\n"),
+    fast("step03 = relay03(/* the previous step */){#blue}\n"),
+    fast("chamber02[\n"),
+    fast("  step04 = relay04(/* the previous step */){#orange}\n"),
+    fast("]\n"),
+    fast("step05 = exit05(/* the previous step */){#blue}"),
   ],
   clearEditorOnStart: true,
-  successCriteria: (() => {
-    // Shared helper to collect all cross-level edge/node data
-    function collectLevelData(compilation: Compilation) {
-      const topLevelNodeIds = getDagNodesIds(compilation.DAG);
-      const childDags = compilation.DAG.getChildDags();
-      const childDagIds = new Set(childDags.map((dag) => dag.Id));
-      const edgeList = [
-        ...compilation.DAG.getEdgeList(),
-        ...childDags.flatMap((dag) => [
-          ...dag.getEdgeList(),
-          ...dag.getChildDags().flatMap((nestedDag) => nestedDag.getEdgeList()),
-        ]),
-      ];
-      function getNestedNodes(dags: Dag[], level: number): Set<string> {
-        const current = Array.from({ length: level - 1 }).reduce(
-          (dags: Dag[]) => dags.flatMap((dag) => dag.getChildDags()),
-          dags,
-        );
-        return new Set(
-          current.flatMap((dag) => Array.from(getDagNodesIds(dag))),
-        );
-      }
-      const singleNestedNodeIds = getNestedNodes(childDags, 1);
-      const doubleNestedNodeIds = getNestedNodes(childDags, 2);
-      const doubleNestedDagIds = new Set(
-        childDags.flatMap((dag) => dag.getChildDags()).map((dag) => dag.Id),
-      );
-      doubleNestedNodeIds.forEach((nodeId) =>
-        singleNestedNodeIds.delete(nodeId),
-      );
-      return {
-        topLevelNodeIds,
-        childDagIds,
-        singleNestedNodeIds,
-        doubleNestedNodeIds,
-        doubleNestedDagIds,
-        edgeList,
-      };
-    }
-
-    return [
-      {
-        description: "Connect orangeA -> outer, blueA, blueB",
-        check: (compilation: Compilation) => {
-          const {
-            topLevelNodeIds,
-            childDagIds,
-            doubleNestedNodeIds,
-            edgeList,
-          } = collectLevelData(compilation);
-          return Array.from(topLevelNodeIds).some((nodeId) => {
-            const outEdges = getOutEdges(nodeId, edgeList);
-            return (
-              outEdges.some((e) => topLevelNodeIds.has(e.destNodeId)) &&
-              outEdges.some((e) => childDagIds.has(e.destNodeId)) &&
-              outEdges.some((e) => doubleNestedNodeIds.has(e.destNodeId))
-            );
-          });
-        },
-      },
-      {
-        description: "Connect orangeA -> blueA -> orangeB",
-        check: (compilation: Compilation) => {
-          const {
-            topLevelNodeIds,
-            singleNestedNodeIds,
-            doubleNestedNodeIds,
-            edgeList,
-          } = collectLevelData(compilation);
-          return Array.from(doubleNestedNodeIds).some((nodeId) => {
-            const inEdges = getInEdges(nodeId, edgeList);
-            const outEdges = getOutEdges(nodeId, edgeList);
-            return (
-              inEdges.some((e) => topLevelNodeIds.has(e.srcNodeId)) &&
-              outEdges.some((e) => singleNestedNodeIds.has(e.destNodeId))
-            );
-          });
-        },
-      },
-      {
-        description: "Connect blueA -> orangeB -> blueB",
-        check: (compilation: Compilation) => {
-          const {
-            topLevelNodeIds,
-            singleNestedNodeIds,
-            doubleNestedNodeIds,
-            edgeList,
-          } = collectLevelData(compilation);
-          return Array.from(singleNestedNodeIds).some((nodeId) => {
-            const inEdges = getInEdges(nodeId, edgeList);
-            const outEdges = getOutEdges(nodeId, edgeList);
-            return (
-              inEdges.some((e) => doubleNestedNodeIds.has(e.srcNodeId)) &&
-              outEdges.some((e) => topLevelNodeIds.has(e.destNodeId))
-            );
-          });
-        },
-      },
-      {
-        description: "Connect orangeA, orangeB, inner -> blueB",
-        check: (compilation: Compilation) => {
-          const {
-            topLevelNodeIds,
-            singleNestedNodeIds,
-            doubleNestedDagIds,
-            edgeList,
-          } = collectLevelData(compilation);
-          return Array.from(topLevelNodeIds).some((nodeId) => {
-            const inEdges = getInEdges(nodeId, edgeList);
-            return (
-              inEdges.some((e) => topLevelNodeIds.has(e.srcNodeId)) &&
-              inEdges.some((e) => singleNestedNodeIds.has(e.srcNodeId)) &&
-              inEdges.some((e) => doubleNestedDagIds.has(e.srcNodeId))
-            );
-          });
-        },
-      },
-    ];
-  })(),
+  successCriteria: stepPath.slice(0, -1).map((srcName, stepIndex) => {
+    const destName = stepPath[stepIndex + 1];
+    return {
+      description: `Connect ${srcName.at(-1)} to ${destName.at(-1)}`,
+      check: (compilation: Compilation) =>
+        hasLink(compilation, srcName, destName),
+    };
+  }),
 };
 
 export const namespacesModule = {
@@ -333,6 +249,6 @@ export const namespacesModule = {
     theEdgeOfSpacePuzzlet,
     outerSpacePuzzlet,
     spaceDecorPuzzlet,
-    solveByPartPuzzlet,
+    watchYourStepPuzzlet,
   ],
 };

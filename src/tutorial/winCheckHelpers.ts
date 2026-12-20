@@ -57,3 +57,8 @@ export function getStyleTaggedNodes(
 export function getDagNodesIds(dag: Dag): Set<string> {
   return new Set(dag.getNodeList().map((n) => n.id));
 }
+
+// Helper function to get all edges in a DAG and its descendants
+export function getAllEdges(dag: Dag): DagEdge[] {
+  return dag.getEdgeList().concat(dag.getChildDags().flatMap(getAllEdges));
+}

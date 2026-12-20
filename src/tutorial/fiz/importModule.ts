@@ -17,7 +17,7 @@ const importAntPuzzlet: Puzzlet = {
   instructions: [
     normal("Importing allows you to use fiz from other files.\n"),
     normal('An import statement consists of @ followed by a "url".\n'),
-    normal(`@ "${antUrl}"\n`),
+    normal(`e.g. @ "${antUrl}"\n`),
     normal("is an example import statement.\n"),
     normal("Imports must end in a .fiz suffix.\n"),
     normal("Uncomment the import statement below."),
@@ -40,7 +40,7 @@ const importAntigravityPuzzlet: Puzzlet = {
     normal("To visually separate import contents, use namespaces.\n"),
     normal("Put a word at the front of the import statement to put\n"),
     normal("the imported content in a namespace.\n"),
-    normal('ns @ "url.fiz" is an example of a namespaced import.\n'),
+    normal('e.g. ns @ "url.fiz" is an example of a namespaced import.\n'),
     normal("Add a namespace to the flying.fiz import below."),
   ],
   examples: [fast(`@ "${flyingUrl}"`)],

@@ -420,44 +420,47 @@ function checkBindingHasProperties(
   return expectedProps.every((p) => collectedProperties.has(p));
 }
 
+function checkBindingUsesStyleTag(
+  compilation: Compilation,
+  keywords: string[],
+): boolean {
+  const bindings = compilation.DAG.getStyleBindings();
+  const flattenedStyles = compilation.DAG.getFlattenedStyles();
+  return keywords.some(
+    (keyword) =>
+      bindings.get(keyword)?.styleTags.some((styleTag) => {
+        const properties = flattenedStyles.get(styleTag.join("."));
+        return (properties?.size ?? 0) > 0;
+      }) ?? false,
+  );
+}
+
+const FIZBUZZ_KEYWORDS = ["seltzer", "honey", "serve"];
+
 const fizBuzzPuzzlet: Puzzlet = {
   name: "FizBuzz",
   instructions: [
     normal("It's time to mix things up!\n"),
     normal("Show that you've got style by refactoring the recipe below.\n"),
-    normal("Make keyword bindings for water, seltzer, and serve.\n"),
-    normal("Apply all existing style properties through these bindings."),
+    normal("Make keyword bindings for seltzer, honey, and serve.\n"),
+    normal("Apply all existing style properties through these bindings\n"),
+    normal("and ensure at least one binding takes its styles from a #tag."),
   ],
   examples: [
-    fast('#temperature{ shape: "round-diamond" }\n'),
-    fast('#hot{ background-color: "red" }\n'),
-    fast('#cold{ background-color: "blue" }\n'),
     fast('#watery{ background-color: "lightblue" }\n'),
     fast('#can{ shape: "barrel" }\n'),
+    fast('#sweet{ shape: "hexagon"; background-color: "gold" }\n'),
     fast("\n"),
-    fast("%heat{ #temperature #hot }\n"),
-    fast("%cool{ #temperature #cold }\n"),
-    fast('%honey{ shape: "hexagon"; background-color: "gold" }\n'),
-    fast("\n"),
-    fast("w = water(){ #watery }\n"),
-    fast("hot_water = heat(w)\n"),
-    fast("h = honey()\n"),
-    fast("honey_syrup = mix(hot_water, h)\n"),
-    fast("buzz = cool(honey_syrup)\n"),
-    fast("fizz = seltzer() { #watery #can }\n"),
+    fast("fizz = seltzer(){ #watery #can }\n"),
+    fast("buzz = honey(){ #sweet }\n"),
     fast("drink = mix(fizz, buzz)\n"),
-    fast("serve(drink) {\n"),
+    fast("serve(drink){\n"),
     fast('  shape: "bottom-round-rectangle"\n'),
     fast('  background-color: "silver"\n'),
     fast("}\n"),
   ],
   clearEditorOnStart: true,
   successCriteria: [
-    {
-      description: "Create a %water binding with background-color",
-      check: (compilation: Compilation) =>
-        checkBindingHasProperties(compilation, "water", ["background-color"]),
-    },
     {
       description: "Create a %seltzer binding with background-color and shape",
       check: (compilation: Compilation) =>
@@ -467,12 +470,25 @@ const fizBuzzPuzzlet: Puzzlet = {
         ]),
     },
     {
+      description: "Create a %honey binding with shape and background-color",
+      check: (compilation: Compilation) =>
+        checkBindingHasProperties(compilation, "honey", [
+          "shape",
+          "background-color",
+        ]),
+    },
+    {
       description: "Create a %serve binding with shape and background-color",
       check: (compilation: Compilation) =>
         checkBindingHasProperties(compilation, "serve", [
           "shape",
           "background-color",
         ]),
+    },
+    {
+      description: "Give at least 1 binding its styles through a style tag",
+      check: (compilation: Compilation) =>
+        checkBindingUsesStyleTag(compilation, FIZBUZZ_KEYWORDS),
     },
   ],
 };

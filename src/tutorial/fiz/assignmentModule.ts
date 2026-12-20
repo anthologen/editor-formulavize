@@ -15,7 +15,7 @@ const onAssignmentPuzzlet: Puzzlet = {
   name: "On Assignment",
   instructions: [
     normal("Functions can be assigned to variables using '='.\n"),
-    normal("variable_name = function_name()\n"),
+    normal("e.g. variable_name = function_name()\n"),
     normal("Uncomment the assignment below:"),
   ],
   examples: [fast("// x = f()")],
@@ -125,12 +125,13 @@ const doTheSplitsPuzzlet: Puzzlet = {
   name: "Do the Splits",
   instructions: [
     normal("Multiple variables can be assigned in one statement.\n"),
-    normal("Separate the variables with a comma ',' like x, y, z = f()\n"),
-    normal("Uncomment the assignment below:"),
+    normal("Separate the variables with a comma ','.\n"),
+    normal("e.g. x, y, z = f() where x, y, z are assigned in parallel.\n"),
+    normal("Uncomment the assignment and function calls below:"),
   ],
   examples: [
     fast("// yolk, white = split(egg())\n"),
-    fast("whisk(yolk); whip(white)\n"),
+    fast("// whisk(yolk); whip(white)\n"),
   ],
   successCriteria: [
     {
@@ -171,7 +172,7 @@ const aceOfDiamondsPuzzlet: Puzzlet = {
   clearEditorOnStart: true,
   successCriteria: [
     {
-      description: "Create a top node (0 in, 2 out)",
+      description: "Create a grandparent node with 0 in-edges and 2 out-edges",
       check: (compilation: Compilation) => {
         const edgeList = compilation.DAG.getEdgeList();
         return compilation.DAG.getNodeList().some(
@@ -182,7 +183,7 @@ const aceOfDiamondsPuzzlet: Puzzlet = {
       },
     },
     {
-      description: "Create a side node (1 in, 1 out)",
+      description: "Create a parent node with 1 in-edge and 1 out-edge",
       check: (compilation: Compilation) => {
         const edgeList = compilation.DAG.getEdgeList();
         return compilation.DAG.getNodeList().some(
@@ -193,7 +194,7 @@ const aceOfDiamondsPuzzlet: Puzzlet = {
       },
     },
     {
-      description: "Create 2 side nodes (1 in, 1 out)",
+      description: "Create 2 parent nodes with 1 in-edge and 1 out-edge",
       check: (compilation: Compilation) => {
         const edgeList = compilation.DAG.getEdgeList();
         const sideNodeCount = compilation.DAG.getNodeList().filter(
@@ -205,7 +206,7 @@ const aceOfDiamondsPuzzlet: Puzzlet = {
       },
     },
     {
-      description: "Create a bottom node (2 in, 0 out)",
+      description: "Create a leaf node with 2 in-edges and 0 out-edges",
       check: (compilation: Compilation) => {
         const edgeList = compilation.DAG.getEdgeList();
         return compilation.DAG.getNodeList().some(

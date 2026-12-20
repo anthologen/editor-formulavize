@@ -140,7 +140,7 @@ const manualLaborPuzzlet: Puzzlet = {
     normal("Nodes initially stay put and dragging nodes becomes enabled.\n"),
     normal("Every layout has a few shared options.\n"),
     normal("'padding' and 'fit' frame the graph in the view.\n"),
-    normal("Set the layout to manual and give it some padding."),
+    normal('Change the current layout to "manual" and give it some padding.'),
   ],
   examples: [
     fast("^cytoscape{\n"),

@@ -8,12 +8,18 @@ const gettingEdgyPuzzlet: Puzzlet = {
   instructions: [
     normal("f() is a function.\n"),
     normal("Functions consist of a word followed by ( ).\n"),
+    normal("e.g. mix() and f() are functions.\n"),
     normal("Functions are visualized as nodes.\n"),
     normal("Functions can be input to other functions.\n"),
     normal("Put another function between the ( )."),
   ],
   examples: [],
   successCriteria: [
+    {
+      description: "Create a node",
+      check: (compilation: Compilation) =>
+        compilation.DAG.getNodeList().length > 0,
+    },
     {
       description: "Create an edge by inputting a function into a function",
       check: (compilation: Compilation) =>
@@ -27,6 +33,7 @@ const doubleEdgedPuzzlet: Puzzlet = {
   instructions: [
     normal("Arguments to functions are visualized as edges.\n"),
     normal("Functions can also take multiple comma separated inputs.\n"),
+    normal("e.g. f(g(), h()) is a function with two inputs.\n"),
     normal("Add a ',' and then another function in the outermost ( )."),
   ],
   examples: [],
@@ -56,12 +63,13 @@ const composeYourselfPuzzlet: Puzzlet = {
   name: "Compose Yourself",
   instructions: [
     normal("Functions can also be arbitrarily nested.\n"),
+    normal("e.g. f(g(h())) is a doubly nested function.\n"),
     normal("Add another function inside an innermost ( )."),
   ],
   examples: [],
   successCriteria: [
     {
-      description: "Create a node with both an input and an output",
+      description: "Create a node with both an input and an output node",
       check: (compilation: Compilation) => {
         const edgeList = compilation.DAG.getEdgeList();
         return compilation.DAG.getNodeList().some((node) => {
