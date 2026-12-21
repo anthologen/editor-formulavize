@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { effectScope, nextTick } from "vue";
+import { effectScope, nextTick, watch } from "vue";
 import { flushPromises } from "@vue/test-utils";
 import { EditorState } from "@codemirror/state";
 import { fizLanguage } from "@formulavize/lang-fiz";
@@ -94,6 +94,36 @@ describe("useCompilation", () => {
 
     expect(callback).toHaveBeenCalledTimes(1);
     expect(callback.mock.calls[0][0].DAG.getNodeList()).toHaveLength(1);
+  });
+
+  // The editor applies arriving diagnostics to whatever document it is holding
+  // at the time, and CodeMirror maps applied diagnostics through later changes
+  // itself. So the diagnostics have to reach it before anything else reacts to
+  // this compilation: tutorial mode rewrites the editor's header from the
+  // callback below, and positions computed for the pre-rewrite document cannot
+  // be placed in the rewritten one.
+  test("diagnostics reach their watchers before onCompilationComplete", async () => {
+    const order: string[] = [];
+    const { updateEditorState, curDiagnostics } = setupCompilation(
+      () => false,
+      () => order.push("compilation-complete"),
+    );
+    // Flushed like the editor's own watcher on the prop this ref feeds.
+    scope.run(() => watch(curDiagnostics, () => order.push("diagnostics")));
+
+    updateEditorState(createEditorStateFromSource("f(undefinedVar)"));
+    await settle();
+    order.length = 0;
+
+    // The second compilation is the one that pins the order. Its AST dump is
+    // unchanged, so the completion index is not rebuilt and none of the awaits
+    // between publishing the diagnostics and the callback run -- which is the
+    // state a tutorial header rewrite leaves things in, since a comment does
+    // not change the dump either.
+    updateEditorState(createEditorStateFromSource("f(undefinedVar) // note"));
+    await settle();
+
+    expect(order).toEqual(["diagnostics", "compilation-complete"]);
   });
 
   test("repaint re-triggers compilation with same content", async () => {

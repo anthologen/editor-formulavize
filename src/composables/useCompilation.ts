@@ -1,4 +1,4 @@
-import { shallowRef, watch } from "vue";
+import { nextTick, shallowRef, watch } from "vue";
 import { EditorState, Text } from "@codemirror/state";
 import { Diagnostic } from "@codemirror/lint";
 import { cloneDeep } from "lodash";
@@ -55,6 +55,15 @@ export function useCompilation(
           curCompilation.AST,
         );
       }
+      // Hand the diagnostics to the editor before anything else reacts to this
+      // compilation. The editor applies them to the document it is holding, and
+      // CodeMirror maps applied diagnostics through later changes itself, but
+      // positions computed for one document cannot be placed in a document that
+      // has already moved on -- and tutorial mode rewrites the editor's header
+      // from the callback below. The awaits above do not establish this on
+      // their own: they only run when the AST dump changed or imports are being
+      // dumped, and rewriting a header, which is a comment, changes neither.
+      await nextTick();
       onCompilationComplete?.(curCompilation);
     } catch (err) {
       console.error("Unexpected compilation error:", err);

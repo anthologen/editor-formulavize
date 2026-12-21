@@ -26,7 +26,7 @@ import {
   foldKeymap,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { linter, Diagnostic } from "@codemirror/lint";
+import { linter, setDiagnostics, Diagnostic } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import {
   EditorState,
@@ -307,9 +307,13 @@ export default defineComponent({
         closeBrackets(),
         themeCompartment.of(getThemeExtensions(this.isDark)),
         highlightSpecialChars(),
-        linter(() => {
-          return this.codeDiagnostics;
-        }),
+        // Diagnostics are pushed in from the compiler rather than pulled by a
+        // lint source. linter()'s source only runs once the document has been
+        // idle for its delay, which a tutorial that rewrites its header after
+        // every compilation never is, so the markers never appeared. A null
+        // source configures the lint extension (markers, tooltips, theme)
+        // without that timer; the watch below applies each set as it arrives.
+        linter(null),
         EditorView.updateListener.of((v: ViewUpdate): void => {
           if (v.docChanged) emitEditorState(v.state);
         }),
@@ -402,6 +406,16 @@ export default defineComponent({
         });
       },
     );
+
+    // The document is always seeded by the parent before a compilation can
+    // report anything about it, so there is nothing to apply until the prop
+    // changes.
+    watch(
+      () => this.codeDiagnostics,
+      (diagnostics) => {
+        view.dispatch(setDiagnostics(view.state, diagnostics));
+      },
+    );
   },
   methods: {
     setEditorText(text: string): void {
@@ -425,6 +439,25 @@ export default defineComponent({
       const headerLength = this.editorView.state.field(
         readOnlyHeaderLengthField,
       );
+      // The tutorial rewrites its header after every compilation, usually with
+      // the text already there. CodeMirror counts replacing a range with
+      // identical content as a document change, so dispatching it would emit a
+      // new editor state, trigger another compilation, and rewrite the header
+      // again -- a loop that recompiles the recipe several times a second for
+      // as long as the tutorial is open.
+      // The effects still go out, since only the text is unchanged: the
+      // examples position they reset is what setExamplesText reads to decide
+      // where a puzzlet's examples begin. A transaction carrying no changes is
+      // not a document change, so it does not re-enter that loop.
+      if (this.editorView.state.doc.sliceString(0, headerLength) === text) {
+        this.editorView.dispatch({
+          effects: [
+            setReadOnlyHeaderLengthEffect.of(text.length),
+            setExamplesEndPositionEffect.of(0),
+          ],
+        });
+        return;
+      }
       this.editorView.dispatch({
         changes: {
           from: 0,
