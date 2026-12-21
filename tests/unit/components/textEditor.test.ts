@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
 import { mount, VueWrapper } from "@vue/test-utils";
+import { undo } from "@codemirror/commands";
 import type { Diagnostic } from "@codemirror/lint";
+import type { EditorView } from "@codemirror/view";
 import TextEditor from "src/components/TextEditor.vue";
 
 // @codemirror/lint runs its source once the document has been idle for this
@@ -69,6 +71,25 @@ interface EditorViewHandle {
 
 function editorView(editor: MountedEditor): EditorViewHandle {
   return (editor.vm as unknown as { editorView: EditorViewHandle }).editorView;
+}
+
+// What ctrl-z does, which is the only way to see what the history holds.
+function pressUndo(editor: MountedEditor): boolean {
+  return undo(editorView(editor) as unknown as EditorView);
+}
+
+function docText(editor: MountedEditor): string {
+  return editorView(editor).state.doc.toString();
+}
+
+// A user keystroke: no bypassWriteProtection, so the header filter sees it and
+// the history records it.
+function typeAtEnd(editor: MountedEditor, text: string): void {
+  const view = editorView(editor) as unknown as EditorView;
+  view.dispatch({
+    changes: { from: view.state.doc.length, insert: text },
+    userEvent: "input.type",
+  });
 }
 
 beforeEach(() => {
@@ -237,5 +258,102 @@ describe("TextEditor tutorial header", () => {
     expect(editorView(editor).state.doc.toString()).toBe(
       header + "second\nfirst\n",
     );
+  });
+});
+
+describe("TextEditor undo history", () => {
+  const HEADER = "/* puzzlet one\n==================== */\n";
+
+  // Regression: the tutorial types its header and examples a character at a
+  // time, and every one of those transactions used to land in the undo stack,
+  // so ctrl-z replayed the typing animation backwards instead of undoing the
+  // user's own edit.
+  test("the tutorial's own writes are not undoable", () => {
+    const editor = mountEditor({ tutorialMode: true });
+    editor.vm.setTutorialHeaderText(HEADER);
+    editor.vm.setExamplesText("f()\n");
+    typeAtEnd(editor, "g()\n");
+
+    expect(pressUndo(editor)).toBe(true);
+    expect(docText(editor)).toBe(HEADER + "f()\n");
+
+    // Nothing of the tutorial's own typing is left to undo.
+    expect(pressUndo(editor)).toBe(false);
+    expect(docText(editor)).toBe(HEADER + "f()\n");
+  });
+
+  // Regression: a puzzlet that clears the editor replaced the whole document
+  // while the previous puzzlet's edits stayed in the history, mapped onto text
+  // they were never made in. One ctrl-z after the transition emptied the
+  // editor, and the next was cancelled by the header filter after the history
+  // had already dropped it, so the document could not be recovered either.
+  test("a cleared editor starts a new puzzlet with an empty history", () => {
+    const editor = mountEditor({ tutorialMode: true });
+    editor.vm.setTutorialHeaderText(HEADER);
+    editor.vm.setExamplesText("f()\n");
+    typeAtEnd(editor, "g()\n");
+
+    const nextHeader = "/* puzzlet two\n==================== */\n";
+    editor.vm.setEditorText("");
+    editor.vm.setTutorialHeaderText(nextHeader);
+    editor.vm.setExamplesText("h()\n");
+    const afterTransition = nextHeader + "h()\n";
+    expect(docText(editor)).toBe(afterTransition);
+
+    expect(pressUndo(editor)).toBe(false);
+    expect(docText(editor)).toBe(afterTransition);
+  });
+
+  // A puzzlet that keeps the editor's contents keeps the user's work visible,
+  // so their edits stay undoable across the transition -- including the
+  // checklist rewrite that follows every compilation, which changes the
+  // header's length and so the offsets the stored edit has to be mapped
+  // through.
+  test("a user edit survives a transition that keeps the document", () => {
+    const editor = mountEditor({ tutorialMode: true });
+    editor.vm.setTutorialHeaderText(HEADER);
+    editor.vm.setExamplesText("f()\n");
+    typeAtEnd(editor, "g()\n");
+
+    editor.vm.setTutorialHeaderText(
+      "/* puzzlet one [x]\n==================== */\n",
+    );
+    const nextHeader = "/* puzzlet two\n==================== */\n";
+    editor.vm.setTutorialHeaderText(nextHeader);
+    editor.vm.setExamplesText("h()\n");
+    expect(docText(editor)).toBe(nextHeader + "h()\nf()\ng()\n");
+
+    expect(pressUndo(editor)).toBe(true);
+    expect(docText(editor)).toBe(nextHeader + "h()\nf()\n");
+  });
+
+  // An undo carries no bypassWriteProtection annotation of its own, so one
+  // that reached into the header would be cancelled by the filter while the
+  // history had already dropped it.
+  test("an undo at the header boundary is not cancelled", () => {
+    const editor = mountEditor({ tutorialMode: true });
+    editor.vm.setTutorialHeaderText(HEADER);
+    typeAtEnd(editor, "f()\n");
+    expect(docText(editor)).toBe(HEADER + "f()\n");
+
+    // The header grows, so the stored edit has to be mapped forward.
+    editor.vm.setTutorialHeaderText(
+      "/* puzzlet one, longer\n==================== */\n",
+    );
+
+    expect(pressUndo(editor)).toBe(true);
+    expect(docText(editor)).toBe(
+      "/* puzzlet one, longer\n==================== */\n",
+    );
+  });
+
+  // Undoing the document the app seeds at startup would leave an empty editor
+  // with nothing to redo it from.
+  test("the seeded document is not undoable", () => {
+    const editor = mountEditor();
+    editor.vm.setEditorText("f(x)\n");
+
+    expect(pressUndo(editor)).toBe(false);
+    expect(docText(editor)).toBe("f(x)\n");
   });
 });

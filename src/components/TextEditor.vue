@@ -38,6 +38,7 @@ import {
   EditorSelection,
   StateEffect,
   StateEffectType,
+  Transaction,
 } from "@codemirror/state";
 import {
   EditorView,
@@ -100,6 +101,25 @@ const examplesEndPositionField = createNumberStateField(
 
 // Annotation to bypass write protection when programmatically updating the editor content
 const bypassWriteProtection = Annotation.define<boolean>();
+
+// Annotations every programmatic write carries. Besides bypassing the write
+// protection, these transactions stay out of the undo history: the tutorial
+// types its header and examples one character at a time, and an undo of the
+// editor's own typing animation is never what ctrl-z is being asked for. It is
+// also the half of the puzzlet-transition bug that is not fixed by clearing the
+// history, since the checklist is rewritten after every compilation.
+// An undo carries no annotation of its own, so a recorded header write would
+// come back as a transaction the filter below cancels -- after the history has
+// already dropped it, leaving the keystroke to do nothing at all.
+const programmaticWriteAnnotations = [
+  bypassWriteProtection.of(true),
+  Transaction.addToHistory.of(false),
+];
+
+// history() sits in a compartment so that replacing the whole document can
+// reset it: reconfiguring the compartment drops the state field, and
+// reconfiguring it back creates a fresh one.
+const historyCompartment = new Compartment();
 
 // Transaction filter to block edits in the tutorial header
 const readOnlyHeaderTransactionFilter = EditorState.transactionFilter.of(
@@ -295,7 +315,7 @@ export default defineComponent({
     const editorState = EditorState.create({
       extensions: [
         lineNumbers(),
-        history(),
+        historyCompartment.of(history()),
         highlightActiveLine(),
         highlightActiveLineGutter(),
         drawSelection(),
@@ -418,6 +438,22 @@ export default defineComponent({
     );
   },
   methods: {
+    // Discards the undo history by cycling the history compartment. Replacing
+    // the whole document makes a new document rather than editing the one
+    // before it -- a puzzlet that clears the editor, the default example at
+    // startup, the recipe restored when tutorial mode is switched off -- and
+    // the edits that were made in the old document map onto text they were
+    // never made in. Before this, one ctrl-z after a puzzlet transition
+    // emptied the editor entirely.
+    clearEditorHistory(): void {
+      if (!this.editorView) return;
+      this.editorView.dispatch({
+        effects: historyCompartment.reconfigure([]),
+      });
+      this.editorView.dispatch({
+        effects: historyCompartment.reconfigure(history()),
+      });
+    },
     setEditorText(text: string): void {
       if (!this.editorView) return;
       const docLength = this.editorView.state.doc.length;
@@ -428,11 +464,12 @@ export default defineComponent({
           insert: text,
         },
         effects: [setReadOnlyHeaderLengthEffect.of(0)],
-        annotations: bypassWriteProtection.of(true),
+        annotations: programmaticWriteAnnotations,
       });
       this.editorView.dispatch({
         selection: EditorSelection.cursor(this.editorView.state.doc.length),
       });
+      this.clearEditorHistory();
     },
     setTutorialHeaderText(text: string): void {
       if (!this.editorView) return;
@@ -468,7 +505,7 @@ export default defineComponent({
           setReadOnlyHeaderLengthEffect.of(text.length),
           setExamplesEndPositionEffect.of(0),
         ],
-        annotations: bypassWriteProtection.of(true),
+        annotations: programmaticWriteAnnotations,
       });
     },
     setExamplesText(text: string): void {
@@ -485,7 +522,7 @@ export default defineComponent({
           insert: text,
         },
         effects: [setExamplesEndPositionEffect.of(headerLength + text.length)],
-        annotations: bypassWriteProtection.of(true),
+        annotations: programmaticWriteAnnotations,
       });
     },
   },
