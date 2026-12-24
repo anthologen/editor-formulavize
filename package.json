@@ -27,7 +27,7 @@
     "@formulavize/compiler-frontend-fiz": "^1.0.0",
     "@formulavize/lang-fiz": "^2.3.1",
     "@formulavize/renderer-api-formulavize": "^1.0.0",
-    "@formulavize/renderer-cytoscape-formulavize": "^1.0.1",
+    "@formulavize/renderer-cytoscape-formulavize": "^1.0.2",
     "@formulavize/renderer-minimal-formulavize": "^1.0.1",
     "@lezer/common": "^1.5.5",
     "@tsparticles/confetti": "^4.5.0",
