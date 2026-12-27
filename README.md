@@ -1,20 +1,10 @@
-<p align="center">
-  <img src="assets/formulavize_logo.svg" alt="Formulavize logo" width="120" />
-</p>
+# formulavize
 
-<h1 align="center">formulavize</h1>
+Stylizeable workflow diagrams from **fiz**.
+[Try it](https://editor.formulavize.com) ·
+[Documentation](https://docs.formulavize.com)
 
-<p align="center">
-  Stylizeable workflow diagrams from <strong>fiz</strong>.
-  <br />
-  <a href="https://editor.formulavize.com">Try it</a>
-  ·
-  <a href="https://docs.formulavize.com">Documentation</a>
-</p>
-
-<p align="center">
-  <a href="http://commitizen.github.io/cz-cli/"><img src="https://img.shields.io/badge/commitizen-friendly-brightgreen.svg" alt="Commitizen friendly" /></a>
-</p>
+[![Commitizen friendly](https://img.shields.io/badge/commitizen-friendly-brightgreen.svg)](http://commitizen.github.io/cz-cli/)
 
 Formulavize is a split-pane editor for **fiz**, a small domain-specific language
 for describing directed acyclic graphs. You write a fiz recipe on the left; it is
