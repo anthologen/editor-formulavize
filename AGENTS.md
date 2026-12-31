@@ -89,7 +89,9 @@ pnpm format        # prettier . --write
 ```
 
 `pnpm build` type-checks first and the two are chained with `&&`, so a type
-error fails the build — and the deploy — before anything is emitted.
+error fails the build — and the deploy — before anything is emitted. `vue-tsc`
+pins `typescript` to 6; see "Pending: replace vue-tsc with
+`@vue/content-mapper`" below.
 
 ## Package boundary
 
@@ -304,6 +306,124 @@ store degrades to defaults rather than throwing.
   page's. The `typeof window === "undefined"` guard is not cosmetic: vitest runs
   in the node environment by default, which makes every call inert under test
   with no mock.
+
+## Pending: replace vue-tsc with `@vue/content-mapper`
+
+`typescript` is held at `^6`, and **ncu proposes `^7` on every run: reject it**
+(`ncu --reject typescript`) until the steps below are taken. Two things hold it
+there:
+
+- `vue-tsc` 3 loads `typescript/lib/tsc`, which TypeScript 7 no longer ships,
+  so `pnpm build` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` (its
+  `typescript: >=5.0.0` peer range does not say so). Its replacement is
+  `@vue/content-mapper`, Vue language tools v4: a TypeScript 7.1 content mapper
+  that `tsc` itself loads.
+- `typescript-eslint` peers `typescript <6.1.0` (8.79.0, as of 2026-12-31).
+
+The renderer packages carry the same plan for the first blocker; they emit
+declarations, this app only type-checks, so this one is simpler on that side
+and harder on the ESLint side.
+
+### When to do it
+
+ncu does not report `@vue/content-mapper`, since it is not a dependency yet.
+When ncu offers `typescript` 7, check both blockers by hand:
+
+```sh
+npm view @vue/content-mapper dist-tags
+npm view typescript-eslint peerDependencies
+```
+
+Act once the mapper's `latest` is a 4.x **without** a prerelease suffix — at
+the time of writing, `latest` points at `4.0.0-alpha.0`, so the tag alone is
+not proof — and vuejs/language-tools#6170, the v4 PR, has merged. Re-read the
+package README's "Configuration" section first: it states the TypeScript and
+Node versions it needs (7.1 or later, and Node 20.19 or 22.12 or later, as of
+alpha.21).
+
+The ESLint blocker decides how TypeScript 7 arrives:
+
+- **`typescript-eslint` accepts TypeScript 7 by then:** move `typescript`
+  itself to `^7` and skip the alias below.
+- **It still does not:** keep `typescript` on `^6` for ESLint, and install
+  TypeScript 7.1 beside it under the alias `@typescript/native`, which the
+  mapper's README documents for exactly this case — it takes `typescript` when
+  that is 7.1 or later, and `@typescript/native` otherwise.
+
+### Steps
+
+1. `pnpm remove vue-tsc`, then
+   `pnpm add -D @vue/content-mapper@^4 "@typescript/native@npm:typescript@^7.1"`
+   (or `typescript@^7` in place of the alias; see above).
+2. In `tsconfig.json`, beside `compilerOptions` (not inside it), add:
+
+   ```jsonc
+   "contentMappers": [
+     { "package": "@vue/content-mapper", "extensions": [".vue"], "include": ["src/**/*"] }
+   ]
+   ```
+
+   `include` keeps a dependency's compiled `.vue` files out of the mapper,
+   which the README warns would otherwise hide types that only their
+   declarations export.
+
+3. Change `build` to
+   `node node_modules/@typescript/native/bin/tsc --runExternalCode --noEmit && vite build`
+   (plain `tsc` if `typescript` itself is on 7). Name the binary explicitly
+   with the alias: both packages ship a `tsc` bin, and which one
+   `node_modules/.bin/tsc` points at is not something to rely on. The flag is
+   what lets `tsc` run the mapper, which is code from `node_modules` executing
+   inside the type checker. ESLint is unaffected: it loads `typescript` as a
+   library, which stays on 6.
+4. Fix what v4's template checks report. Its checks are always strict, and a
+   trial found 8 errors that `vue-tsc` 3 lets through:
+   - **`<tabs>` / `<tab>` in `App.vue` (7 errors).** `main.ts` registers them
+     globally from `vue3-tabs-component`, whose import is untyped (its
+     `exports` map names no types), so v4 does not know them as components.
+     Declaring them clears all 7; this was tested:
+
+     ```ts
+     // src/globalComponents.d.ts
+     import type { DefineComponent } from "vue";
+
+     declare module "vue" {
+       interface GlobalComponents {
+         tabs: DefineComponent<{ options?: Record<string, unknown> }>;
+         tab: DefineComponent<{ name: string }>;
+       }
+     }
+     ```
+
+   - **`v-model="scalingPct"` in `ExportOptionsPopup.vue` (1 error).**
+     `scalingPct` starts as `100` in `data()`, so it is typed `number`, but a
+     `v-text-field` writes strings into it. `v-model.number` does not clear it:
+     it types the value `string | number`, which is accurate, since Vue falls
+     back to the raw string for input that is not numeric, an empty field
+     included. Type it `number | string` and convert where it is used
+     (`scalingFactor: Number(this.scalingPct) / 100`, and the `scalingRules`).
+
+5. Delete `src/shims-vue.d.ts` and its entry in the `ignores` of
+   `eslint.config.mjs`. The mapper types `.vue` imports itself; the trial
+   reported the same errors with and without the shim.
+6. Update the docs that name `vue-tsc`: the `pnpm build` line under "Build and
+   test commands", the Vuetify `vue-router` note under "Dependency rules", and
+   the `pnpm build` row in `README.md`. Then delete this section.
+
+### Verifying
+
+```sh
+pnpm build && pnpm test && pnpm test:lint && pnpm test:format
+ls dist/assets | grep -E 'cytoscape-(elk|dagre)-'   # both chunks still split
+```
+
+The type-check has to fail on a real error, since `pnpm build` gates the
+deploy: introduce one in a `.vue` template and confirm `pnpm build` stops.
+
+A trial on a scratch copy on 2026-12-31 (TypeScript 7.1.2 as
+`@typescript/native`, `typescript` 6.0.3, `@vue/content-mapper`
+4.0.0-alpha.21) type-checked the app in about half a second with the 8 errors
+above, 1 once the global components were declared; ESLint passed and
+`vite build` succeeded.
 
 ## Testing instructions
 
