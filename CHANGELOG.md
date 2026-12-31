@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.2](https://github.com/formulavize/editor-formulavize/compare/v1.17.1...v1.17.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **editor:** correct function syntax highlighting ([#108](https://github.com/formulavize/editor-formulavize/issues/108)) ([f88219a](https://github.com/formulavize/editor-formulavize/commit/f88219a763e86673055754354568cbb649933e17))
+
 ## [1.17.1](https://github.com/formulavize/editor-formulavize/compare/v1.17.0...v1.17.1) (2026-12-24)
 
 
