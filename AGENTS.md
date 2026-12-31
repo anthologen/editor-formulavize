@@ -453,6 +453,15 @@ Conventional commits, enforced by commitlint; `pnpm cz` prompts through one.
 Husky and lint-staged run ESLint and Prettier on staged files. PR titles are
 linted too. Commits feed release-please, which opens the version-bump PR.
 
+release-please runs from a manifest config: `release-please-config.json`
+holds the settings and `.release-please-manifest.json` the current version,
+which each release PR bumps along with `package.json`. Do not edit either
+version by hand. `include-component-in-tag` is `false` so tags stay plain
+`vX.Y.Z`, like `v1.17.2`; manifest mode otherwise defaults to
+`editor-formulavize-vX.Y.Z`, which would not match the existing tags. The app
+is not published to npm, so unlike `lezer-fiz` and `lang-fiz` the workflow has
+no publish job; a release is only a tag, a GitHub release and `CHANGELOG.md`.
+
 ## Deployment
 
 `.github/workflows/deploy.yaml` publishes to GitHub Pages on every push to
